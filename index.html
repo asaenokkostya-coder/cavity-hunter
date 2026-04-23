@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1">
+<meta name="theme-color" content="#b2e5d9">
+<title>Охотник за кариесом</title>
+<style>
+  :root {
+    --mint: #b2e5d9;
+    --mint-dark: #5fb8a8;
+    --mint-darker: #2d8575;
+    --white: #ffffff;
+    --bg: #eaf7f4;
+    --text: #234d4a;
+    --red: #e74c3c;
+    --yellow: #f4d03f;
+    --black: #2c3e50;
+    --gum: #f5b8b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    background: linear-gradient(135deg, var(--bg) 0%, #d5ece6 100%);
+    color: var(--text);
+    touch-action: manipulation;
+  }
+  #game {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 10px;
+    max-width: 640px;
+    margin: 0 auto;
+    gap: 10px;
+  }
+  .hud {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 14px;
+    background: var(--white);
+    border-radius: 14px;
+    box-shadow: 0 4px 14px rgba(45, 133, 117, 0.12);
+  }
+  .hud > div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    flex: 1;
+  }
+  .hud .label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--mint-darker);
+    opacity: 0.75;
+    font-weight: 600;
+  }
+  .hud .value {
+    font-size: 18px;
+    color: var(--text);
+    font-weight: 800;
+  }
+  #combo.active { color: var(--red); }
+  .arena {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    background: var(--white);
+    border-radius: 18px;
+    box-shadow: 0 6px 20px rgba(45, 133, 117, 0.12);
+    overflow: hidden;
+  }
+  svg#mouth {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .tooth-body {
+    fill: var(--white);
+    stroke: var(--mint-dark);
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+  }
+  .tooth-shine {
+    fill: rgba(178, 229, 217, 0.35);
+  }
+  .problem { cursor: pointer; }
+  .ring-bg { fill: none; stroke: rgba(0,0,0,0.12); stroke-width: 3.5; }
+  .ring-fg { fill: none; stroke-width: 3.5; stroke-linecap: round; }
+  .blob-hit { animation: blobPop 0.25s forwards; }
+  @keyframes blobPop {
+    0% { transform: scale(1); opacity: 1; }
+    100% { transform: scale(1.8); opacity: 0; }
+  }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(234, 247, 244, 0.96);
+    z-index: 10;
+    padding: 20px;
+  }
+  .overlay.hidden { display: none; }
+  .panel {
+    background: var(--white);
+    padding: 28px 24px;
+    border-radius: 20px;
+    text-align: center;
+    box-shadow: 0 10px 40px rgba(45, 133, 117, 0.25);
+    max-width: 360px;
+    width: 100%;
+  }
+  .panel h1 {
+    font-size: 24px;
+    color: var(--mint-darker);
+    margin-bottom: 12px;
+    font-weight: 800;
+  }
+  .panel p {
+    margin-bottom: 18px;
+    color: var(--text);
+    line-height: 1.5;
+    font-size: 14px;
+  }
+  .legend {
+    display: flex;
+    justify-content: space-around;
+    margin-bottom: 18px;
+    gap: 8px;
+  }
+  .legend > div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .dot { width: 18px; height: 18px; border-radius: 50%; }
+  button {
+    background: var(--mint-dark);
+    color: var(--white);
+    border: none;
+    padding: 14px 36px;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(45, 133, 117, 0.35);
+    transition: transform 0.08s ease, box-shadow 0.08s ease;
+    font-family: inherit;
+  }
+  button:active {
+    transform: translateY(2px);
+    box-shadow: 0 2px 6px rgba(45, 133, 117, 0.3);
+  }
+  .combo-flash {
+    position: absolute;
+    left: 50%;
+    top: 40%;
+    font-size: 56px;
+    font-weight: 900;
+    color: var(--red);
+    pointer-events: none;
+    text-shadow: 0 2px 14px rgba(0,0,0,0.25);
+    animation: combopop 0.7s forwards;
+    z-index: 5;
+  }
+  @keyframes combopop {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.4); }
+    30% { opacity: 1; transform: translate(-50%, -50%) scale(1.3); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(1) translateY(-70px); }
+  }
+  .pop {
+    position: absolute;
+    pointer-events: none;
+    font-weight: 800;
+    font-size: 18px;
+    animation: floatUp 0.8s forwards;
+    z-index: 5;
+    text-shadow: 0 1px 3px rgba(255,255,255,0.8);
+  }
+  @keyframes floatUp {
+    0% { opacity: 1; transform: translate(-50%, -50%); }
+    100% { opacity: 0; transform: translate(-50%, -50%) translateY(-44px); }
+  }
+  .heart { font-size: 20px; letter-spacing: 1px; }
+  .heart .h { color: var(--red); }
+  .heart .he { color: var(--red); opacity: 0.18; }
+  .high-score {
+    margin-top: 10px;
+    font-size: 13px;
+    color: var(--mint-darker);
+    font-weight: 600;
+  }
+  @media (max-width: 420px) {
+    .hud .value { font-size: 16px; }
+    .hud .label { font-size: 9px; }
+    .panel h1 { font-size: 20px; }
+    .combo-flash { font-size: 44px; }
+  }
+</style>
+</head>
+<body>
+<div id="game">
+  <div class="hud">
+    <div><span class="label">Время</span><span class="value" id="time">60</span></div>
+    <div><span class="label">Очки</span><span class="value" id="score">0</span></div>
+    <div><span class="label">Серия</span><span class="value" id="combo">×1</span></div>
+    <div><span class="label">Жизни</span><span class="value heart" id="lives"></span></div>
+  </div>
+  <div class="arena" id="arena">
+    <svg id="mouth" viewBox="0 0 600 400" preserveAspectRatio="xMidYMid meet"></svg>
+    <div class="overlay" id="overlay">
+      <div class="panel" id="panel">
+        <h1>🦷 Охотник за кариесом</h1>
+        <p>Кликайте по проблемам на зубах, пока таймер-кольцо не закончится. Пропуск — минус жизнь!</p>
+        <div class="legend">
+          <div><span class="dot" style="background:#2c3e50"></span>Кариес +10</div>
+          <div><span class="dot" style="background:#f4d03f"></span>Налёт +5</div>
+          <div><span class="dot" style="background:#e74c3c"></span>Воспаление +15</div>
+        </div>
+        <button id="startBtn">Начать</button>
+        <div class="high-score" id="highScore"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const TEETH = 8;
+  const GAME_TIME = 60;
+  const START_LIVES = 3;
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  const svg = document.getElementById('mouth');
+  const arena = document.getElementById('arena');
+  const timeEl = document.getElementById('time');
+  const scoreEl = document.getElementById('score');
+  const comboEl = document.getElementById('combo');
+  const livesEl = document.getElementById('lives');
+  const overlay = document.getElementById('overlay');
+  const panel = document.getElementById('panel');
+  const highEl = document.getElementById('highScore');
+
+  let state = null;
+  let audioCtx = null;
+
+  // ---------- Audio ----------
+  function initAudio() {
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function tone(freq, dur, type = 'sine', vol = 0.14, delay = 0) {
+    if (!audioCtx) return;
+    const t0 = audioCtx.currentTime + delay;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t0);
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.02);
+  }
+  function sfxHit(key) {
+    initAudio();
+    if (key === 'cavity') { tone(520, 0.09, 'square', 0.12); tone(780, 0.10, 'square', 0.12, 0.05); }
+    else if (key === 'plaque') tone(620, 0.12, 'triangle', 0.14);
+    else if (key === 'inflamm') { tone(360, 0.10, 'sawtooth', 0.12); tone(720, 0.14, 'sawtooth', 0.12, 0.06); }
+  }
+  function sfxMiss() { initAudio(); tone(160, 0.32, 'sawtooth', 0.18); tone(110, 0.34, 'sawtooth', 0.14, 0.05); }
+  function sfxCombo(mult) {
+    initAudio();
+    const base = 540 + mult * 80;
+    tone(base, 0.09, 'sine', 0.18);
+    tone(base * 1.25, 0.09, 'sine', 0.18, 0.07);
+    tone(base * 1.5, 0.14, 'sine', 0.18, 0.14);
+  }
+  function sfxGameOver() {
+    initAudio();
+    [440, 380, 320, 260].forEach((f, i) => tone(f, 0.22, 'triangle', 0.18, i * 0.14));
+  }
+  function sfxStart() {
+    initAudio();
+    tone(520, 0.08, 'sine', 0.16);
+    tone(660, 0.12, 'sine', 0.16, 0.08);
+  }
+
+  // ---------- Build teeth arc ----------
+  const teeth = [];
+  function buildTeeth() {
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    teeth.length = 0;
+
+    // Gum arc (smile shape)
+    const gum = document.createElementNS(SVG_NS, 'path');
+    gum.setAttribute('d', 'M 60 310 Q 300 90 540 310');
+    gum.setAttribute('fill', 'none');
+    gum.setAttribute('stroke', 'var(--gum)');
+    gum.setAttribute('stroke', '#f5b8b8');
+    gum.setAttribute('stroke-width', '22');
+    gum.setAttribute('stroke-linecap', 'round');
+    gum.setAttribute('opacity', '0.55');
+    svg.appendChild(gum);
+
+    for (let i = 0; i < TEETH; i++) {
+      const t = (i + 0.5) / TEETH;
+      // Parametric smile curve
+      const x = 70 + t * 460;
+      const arc = Math.sin(t * Math.PI);
+      const y = 250 - arc * 110;
+      // Tilt so teeth point outward from top of arc
+      const tilt = (t - 0.5) * 70;
+
+      const g = document.createElementNS(SVG_NS, 'g');
+      g.setAttribute('transform', `translate(${x} ${y}) rotate(${tilt})`);
+
+      const tooth = document.createElementNS(SVG_NS, 'path');
+      tooth.setAttribute('d', 'M -22 -30 Q -26 -40 -12 -44 Q 0 -46 12 -44 Q 26 -40 22 -30 L 20 22 Q 18 34 8 36 Q 0 38 -8 36 Q -18 34 -20 22 Z');
+      tooth.setAttribute('class', 'tooth-body');
+      g.appendChild(tooth);
+
+      const shine = document.createElementNS(SVG_NS, 'path');
+      shine.setAttribute('d', 'M -14 -30 Q -16 -38 -8 -40 L -6 -10 Q -10 -8 -12 -14 Z');
+      shine.setAttribute('class', 'tooth-shine');
+      g.appendChild(shine);
+
+      svg.appendChild(g);
+      teeth.push({ x, y, tilt, index: i, g });
+    }
+  }
+
+  // ---------- Utility ----------
+  function rand(min, max) { return Math.random() * (max - min) + min; }
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+  const PROBLEM_TYPES = [
+    { key: 'cavity',  color: '#2c3e50', points: 10, weight: 4 },
+    { key: 'plaque',  color: '#f4d03f', points: 5,  weight: 5 },
+    { key: 'inflamm', color: '#e74c3c', points: 15, weight: 3 },
+  ];
+  function weightedPick(arr) {
+    const total = arr.reduce((s, x) => s + x.weight, 0);
+    let r = Math.random() * total;
+    for (const x of arr) { r -= x.weight; if (r <= 0) return x; }
+    return arr[arr.length - 1];
+  }
+
+  // ---------- Problems ----------
+  function spawnProblem() {
+    if (!state || !state.running) return;
+    const free = teeth.filter(t => !state.problemsByTooth.has(t.index));
+    if (free.length === 0) return;
+    const tooth = pick(free);
+    const type = weightedPick(PROBLEM_TYPES);
+    const lifetime = rand(state.minLife, state.maxLife);
+
+    const g = document.createElementNS(SVG_NS, 'g');
+    g.setAttribute('class', 'problem');
+    g.setAttribute('transform', `translate(${tooth.x} ${tooth.y})`);
+
+    // Hit area (invisible larger)
+    const hitArea = document.createElementNS(SVG_NS, 'circle');
+    hitArea.setAttribute('r', 24);
+    hitArea.setAttribute('fill', 'transparent');
+    g.appendChild(hitArea);
+
+    const blob = document.createElementNS(SVG_NS, 'circle');
+    blob.setAttribute('r', 9.5);
+    blob.setAttribute('fill', type.color);
+    blob.setAttribute('opacity', '0.92');
+    g.appendChild(blob);
+
+    const R = 16;
+    const C = 2 * Math.PI * R;
+    const ringBg = document.createElementNS(SVG_NS, 'circle');
+    ringBg.setAttribute('r', R);
+    ringBg.setAttribute('class', 'ring-bg');
+    g.appendChild(ringBg);
+
+    const ringFg = document.createElementNS(SVG_NS, 'circle');
+    ringFg.setAttribute('r', R);
+    ringFg.setAttribute('class', 'ring-fg');
+    ringFg.setAttribute('stroke', type.color);
+    ringFg.setAttribute('stroke-dasharray', C);
+    ringFg.setAttribute('stroke-dashoffset', 0);
+    ringFg.setAttribute('transform', 'rotate(-90)');
+    g.appendChild(ringFg);
+
+    svg.appendChild(g);
+
+    const problem = {
+      toothIndex: tooth.index,
+      type, g, ringFg, blob,
+      born: performance.now(),
+      lifetime: lifetime * 1000,
+      dead: false,
+      circ: C,
+      tooth,
+    };
+    state.problemsByTooth.set(tooth.index, problem);
+
+    const onHit = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      hitProblem(problem);
+    };
+    g.addEventListener('pointerdown', onHit);
+  }
+
+  function hitProblem(problem) {
+    if (problem.dead || !state.running) return;
+    problem.dead = true;
+
+    // Visual pop
+    problem.blob.classList.add('blob-hit');
+    setTimeout(() => problem.g.remove(), 220);
+
+    state.problemsByTooth.delete(problem.toothIndex);
+    state.hits += 1;
+    const prevMult = state.multiplier;
+    let mult = 1;
+    if (state.hits >= 7) mult = 5;
+    else if (state.hits >= 4) mult = 3;
+    else if (state.hits >= 2) mult = 2;
+    state.multiplier = mult;
+
+    const points = problem.type.points * mult;
+    state.score += points;
+
+    if (mult !== prevMult && mult > 1) {
+      showCombo(`×${mult}!`);
+      sfxCombo(mult);
+    }
+    floatText(problem.tooth, `+${points}`, mult > 1 ? '#e74c3c' : '#2d8575');
+    sfxHit(problem.type.key);
+    updateHUD();
+  }
+
+  function missProblem(problem) {
+    if (problem.dead) return;
+    problem.dead = true;
+    problem.g.remove();
+    state.problemsByTooth.delete(problem.toothIndex);
+    state.lives -= 1;
+    state.hits = 0;
+    state.multiplier = 1;
+    floatText(problem.tooth, '−♥', '#e74c3c');
+    sfxMiss();
+    updateHUD();
+    if (state.lives <= 0) endGame();
+  }
+
+  // ---------- Floating UI ----------
+  function svgToArenaPx(sx, sy) {
+    const rect = svg.getBoundingClientRect();
+    const arenaRect = arena.getBoundingClientRect();
+    const vb = svg.viewBox.baseVal;
+    const scale = Math.min(rect.width / vb.width, rect.height / vb.height);
+    const offX = (rect.width - vb.width * scale) / 2;
+    const offY = (rect.height - vb.height * scale) / 2;
+    return {
+      x: rect.left - arenaRect.left + offX + sx * scale,
+      y: rect.top - arenaRect.top + offY + sy * scale,
+    };
+  }
+  function floatText(tooth, text, color) {
+    const p = svgToArenaPx(tooth.x, tooth.y);
+    const el = document.createElement('div');
+    el.className = 'pop';
+    el.textContent = text;
+    el.style.left = p.x + 'px';
+    el.style.top = p.y + 'px';
+    el.style.color = color;
+    arena.appendChild(el);
+    setTimeout(() => el.remove(), 820);
+  }
+  function showCombo(text) {
+    const el = document.createElement('div');
+    el.className = 'combo-flash';
+    el.textContent = text;
+    arena.appendChild(el);
+    setTimeout(() => el.remove(), 720);
+  }
+
+  // ---------- HUD ----------
+  function updateHUD() {
+    timeEl.textContent = Math.max(0, Math.ceil(state.timeLeft));
+    scoreEl.textContent = state.score;
+    comboEl.textContent = '×' + state.multiplier;
+    comboEl.classList.toggle('active', state.multiplier > 1);
+    let hearts = '';
+    for (let i = 0; i < START_LIVES; i++) {
+      hearts += i < state.lives ? '<span class="h">♥</span>' : '<span class="he">♥</span>';
+    }
+    livesEl.innerHTML = hearts;
+  }
+
+  // ---------- Game flow ----------
+  function loadHigh() {
+    try { return parseInt(localStorage.getItem('cavity-high') || '0', 10) || 0; }
+    catch(_) { return 0; }
+  }
+  function saveHigh(v) {
+    try { localStorage.setItem('cavity-high', String(v)); } catch(_) {}
+  }
+  function renderHigh() {
+    const h = loadHigh();
+    highEl.textContent = h > 0 ? `Рекорд: ${h}` : '';
+  }
+
+  function startGame() {
+    initAudio();
+    sfxStart();
+    overlay.classList.add('hidden');
+    state = {
+      running: true,
+      score: 0,
+      lives: START_LIVES,
+      timeLeft: GAME_TIME,
+      hits: 0,
+      multiplier: 1,
+      problemsByTooth: new Map(),
+      spawnInterval: 1300,
+      lastSpawn: performance.now() - 800,
+      minLife: 2.0,
+      maxLife: 3.0,
+      difficultyTier: -1,
+      lastTick: performance.now(),
+    };
+    updateHUD();
+    requestAnimationFrame(loop);
+  }
+
+  function endGame() {
+    state.running = false;
+    for (const p of state.problemsByTooth.values()) p.g.remove();
+    state.problemsByTooth.clear();
+    sfxGameOver();
+
+    const high = loadHigh();
+    const isNew = state.score > high;
+    if (isNew) saveHigh(state.score);
+
+    panel.innerHTML = `
+      <h1>${state.lives <= 0 ? 'Пациент недоволен' : 'Смена окончена!'}</h1>
+      <p>Очки: <b>${state.score}</b>${isNew ? '<br><span style="color:#e74c3c;font-weight:700">🏆 Новый рекорд!</span>' : ''}</p>
+      <button id="startBtn">Играть снова</button>
+      <div class="high-score">${(isNew ? state.score : high) > 0 ? 'Рекорд: ' + Math.max(state.score, high) : ''}</div>
+    `;
+    document.getElementById('startBtn').addEventListener('click', startGame);
+    overlay.classList.remove('hidden');
+  }
+
+  function loop(now) {
+    if (!state || !state.running) return;
+    const dt = (now - state.lastTick) / 1000;
+    state.lastTick = now;
+    state.timeLeft -= dt;
+    if (state.timeLeft <= 0) {
+      state.timeLeft = 0;
+      updateHUD();
+      endGame();
+      return;
+    }
+
+    // Difficulty tiers every 15 sec
+    const elapsed = GAME_TIME - state.timeLeft;
+    const tier = Math.floor(elapsed / 15);
+    if (tier !== state.difficultyTier) {
+      state.difficultyTier = tier;
+      state.spawnInterval = Math.max(480, 1300 - tier * 230);
+      state.minLife = Math.max(1.1, 2.0 - tier * 0.22);
+      state.maxLife = Math.max(1.7, 3.0 - tier * 0.32);
+    }
+
+    if (now - state.lastSpawn > state.spawnInterval) {
+      spawnProblem();
+      // At high tiers occasionally double-spawn
+      if (tier >= 2 && Math.random() < 0.25) spawnProblem();
+      state.lastSpawn = now;
+    }
+
+    // Update rings / check expiry
+    for (const p of Array.from(state.problemsByTooth.values())) {
+      const age = now - p.born;
+      const frac = Math.min(1, age / p.lifetime);
+      p.ringFg.setAttribute('stroke-dashoffset', p.circ * frac);
+      if (age >= p.lifetime) missProblem(p);
+    }
+
+    updateHUD();
+    requestAnimationFrame(loop);
+  }
+
+  // ---------- Init ----------
+  buildTeeth();
+  renderHigh();
+  document.getElementById('startBtn').addEventListener('click', startGame);
+
+  // Prevent page scroll on touch
+  document.addEventListener('touchmove', (e) => { if (state && state.running) e.preventDefault(); }, { passive: false });
+})();
+</script>
+</body>
+</html>
